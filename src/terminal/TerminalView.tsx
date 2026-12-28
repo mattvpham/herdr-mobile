@@ -198,6 +198,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
         ref={web}
         source={{ html: TERMINAL_HTML }}
         originWhitelist={["*"]}
+        onShouldStartLoadWithRequest={(r) => r.url === "about:blank"}
         onMessage={(e) => onMessage(e.nativeEvent.data)}
         style={styles.web}
         setBuiltInZoomControls={mode === "full"}

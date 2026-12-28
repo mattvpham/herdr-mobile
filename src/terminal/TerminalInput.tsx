@@ -18,6 +18,8 @@ import { colors, fonts, radius, space } from "../ui/theme";
 import { KEY_BAR, keyBytes } from "./keys";
 import type { TerminalHandle } from "./TerminalView";
 import { enterSends, SEND_DELAY_MS, withoutTypedNewline, type Change } from "./composer";
+import { cleanPaste } from "./paste";
+import { clearPickedPhotos } from "../cache";
 import { typedText, withCtrl } from "./typing";
 
 export type TerminalInputHandle = { openKeyboard(): void };
@@ -126,7 +128,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   // The clipboard as one paste: wrapped when the program asked for bracketed
   // paste, so a multi-line paste doesn't run line by line.
   const paste = async () => {
-    const clip = (await Clipboard.getStringAsync()).replace(/\r?\n/g, "\r");
+    const clip = cleanPaste(await Clipboard.getStringAsync());
     if (!clip) return;
     const wrapped = terminal.current?.bracketedPaste() ? `\x1b[200~${clip}\x1b[201~` : clip;
     if (!write(wrapped)) call("terminal.send", { text: clip }).catch(fail);
@@ -209,6 +211,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     } catch (e) {
       fail(e);
     } finally {
+      clearPickedPhotos();
       picking.current = false;
       setBusy(false);
     }
