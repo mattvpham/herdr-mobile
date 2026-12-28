@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "dev.juanibiapina.herdrmobile",
+      "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "INTERNET",
@@ -75,10 +76,7 @@
       }
     },
     "updates": {
-      "url": "https://u.expo.dev/0afbcfa9-0226-496f-a345-cd321643342c",
-      "requestHeaders": {
-        "expo-channel-name": "preview"
-      }
+      "enabled": false
     },
     "runtimeVersion": {
       "policy": "fingerprint"
