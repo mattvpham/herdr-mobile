@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 import { redirectSystemPath } from "../app/+native-intent";
 import { isSafeLink } from "../src/terminal/links";
 
-test("a link from outside the app opens the home screen", () => {
-  expect(redirectSystemPath()).toBe("/");
+test("a link from outside the app never reaches a screen", () => {
+  const path = "herdrmobile://screen/1?mod=prompt";
+  expect(redirectSystemPath({ path, initial: true })).toBe("/");
+  expect(redirectSystemPath({ path, initial: false })).toBe(null);
 });
 
 test("terminal links open the web and mail, nothing else", () => {

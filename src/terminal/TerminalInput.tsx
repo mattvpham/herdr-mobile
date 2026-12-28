@@ -18,8 +18,8 @@ import { colors, fonts, radius, space } from "../ui/theme";
 import { KEY_BAR, keyBytes } from "./keys";
 import type { TerminalHandle } from "./TerminalView";
 import { enterSends, SEND_DELAY_MS, withoutTypedNewline, type Change } from "./composer";
-import { cleanPaste } from "./paste";
-import { clearPickedPhotos } from "../cache";
+import { cleanPaste, stripControls } from "./paste";
+import { holdPickedPhotos } from "../cache";
 import { typedText, withCtrl } from "./typing";
 
 export type TerminalInputHandle = { openKeyboard(): void };
@@ -135,7 +135,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   };
 
   const onCaptureChange = (next: string) => {
-    const out = typedText(mirror.current, next);
+    const out = typedText(stripControls(mirror.current), stripControls(next));
     mirror.current = next;
     typeRaw(out);
     // The line went to the terminal: start the mirror over.
@@ -151,7 +151,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
 
   const send = async (message: string, force = false) => {
     cancelPendingSend();
-    const body = message.trimEnd();
+    const body = stripControls(message).trimEnd();
     if (!body.trim() || inFlight.current) return;
     let settle!: () => void;
     inFlight.current = new Promise((done) => (settle = done));
@@ -181,6 +181,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const sendPhotos = async (pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
     if (picking.current) return;
     picking.current = true;
+    const releasePhotos = holdPickedPhotos();
     setChoosing(false);
     setBusy(true);
     const session = sessionKey;
@@ -211,7 +212,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     } catch (e) {
       fail(e);
     } finally {
-      clearPickedPhotos();
+      releasePhotos();
       picking.current = false;
       setBusy(false);
     }
