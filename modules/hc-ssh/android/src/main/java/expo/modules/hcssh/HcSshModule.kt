@@ -81,7 +81,8 @@ class HcSshModule : Module() {
 
   private fun keyDir(): File {
     val ctx = appContext.reactContext ?: throw IllegalStateException("no context")
-    return File(ctx.filesDir, "ssh").apply { mkdirs() }
+    // Phone-to-phone transfers copy filesDir even with allowBackup off.
+    return File(ctx.noBackupFilesDir, "ssh").apply { mkdirs() }
   }
 
   @Synchronized
