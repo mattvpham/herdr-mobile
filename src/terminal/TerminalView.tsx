@@ -6,6 +6,7 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { toBase64, utf8Encode } from "../hc/bytes";
 import type { AttachStream, HcConnection } from "../hc/connection";
+import { isSafeLink } from "./links";
 import { colors } from "../ui/theme";
 import { rememberFitSize } from "./fit";
 import { TERMINAL_HTML } from "./terminal-html.generated";
@@ -172,7 +173,9 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       if (mode === "fit" && fit) stream.current?.resize(fit.cols, fit.rows);
       onTap?.();
     }
-    else if (msg.type === "link") Linking.openURL(msg.url).catch(() => {});
+    else if (msg.type === "link") {
+      if (isSafeLink(msg.url)) Linking.openURL(msg.url).catch(() => {});
+    }
     else if (msg.type === "back") onSwipeBack?.();
     else if (msg.type === "input") stream.current?.write(utf8Encode(msg.data));
     else if (msg.type === "size") {

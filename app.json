@@ -19,14 +19,10 @@
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
-        "INTERNET",
-        "POST_NOTIFICATIONS",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_SPECIAL_USE",
-        "INTERNET",
-        "POST_NOTIFICATIONS",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_SPECIAL_USE"
+        "INTERNET"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "versionCode": 2,
       "adaptiveIcon": {
@@ -45,14 +41,6 @@
           "android": {
             "minSdkVersion": 26
           }
-        }
-      ],
-      [
-        "expo-notifications",
-        {
-          "defaultChannel": "agents",
-          "icon": "./assets/monochrome.png",
-          "color": "#3fb950"
         }
       ],
       "expo-image",

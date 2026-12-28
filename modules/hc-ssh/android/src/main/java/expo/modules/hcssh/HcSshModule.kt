@@ -1,5 +1,6 @@
 package expo.modules.hcssh
 
+import android.os.Build
 import android.util.Base64
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.HostKey
@@ -56,18 +57,14 @@ class HcSshModule : Module() {
       conns.remove(id)?.close(null)
     }
 
-    Function("startWatching") { title: String, text: String ->
-      appContext.reactContext?.let { WatchService.start(it, title, text) }
-    }
-
-    Function("stopWatching") {
-      appContext.reactContext?.let { WatchService.stop(it) }
+    // Terminals can show secrets; the recents screen keeps a picture of the app.
+    OnActivityEntersForeground {
+      if (Build.VERSION.SDK_INT >= 33) appContext.currentActivity?.let { a -> a.runOnUiThread { a.setRecentsScreenshotEnabled(false) } }
     }
 
     OnDestroy {
       conns.values.forEach { it.close("app closed") }
       conns.clear()
-      appContext.reactContext?.let { WatchService.stop(it) }
     }
   }
 
@@ -92,7 +89,7 @@ class HcSshModule : Module() {
     if (priv.exists() && pub.exists()) return
     val kp = KeyPair.genKeyPair(JSch(), KeyPair.ED25519)
     kp.writeOpenSSHv1PrivateKey(priv.absolutePath)
-    kp.writePublicKey(pub.absolutePath, "herdr-mobile@" + android.os.Build.MODEL.replace(" ", "-"))
+    kp.writePublicKey(pub.absolutePath, "herdr-mobile@" + Build.MODEL.replace(" ", "-"))
     kp.dispose()
   }
 
