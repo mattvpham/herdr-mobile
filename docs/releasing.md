@@ -1,5 +1,8 @@
 # Releasing
 
+> This fork has no `eas-cli` and publishes no updates, so the EAS steps below
+> apply to upstream only. Build with Gradle and sign the APK yourself.
+
 There are two paths. Pick by what changed (see
 [development.md](development.md#javascript-and-native-changes)).
 
