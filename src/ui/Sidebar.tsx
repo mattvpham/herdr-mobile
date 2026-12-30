@@ -45,6 +45,7 @@ export function Sidebar({ open, terminal }: { open: boolean; terminal: string })
 
   const panConfig = useMemo(
     (): PanGestureConfig => ({
+      enabled: isOpen,
       activeOffsetX: -12,
       failOffsetX: 12,
       failOffsetY: [-12, 12],

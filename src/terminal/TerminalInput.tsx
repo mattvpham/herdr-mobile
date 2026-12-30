@@ -170,7 +170,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       if (isMounted.current && latest.current.startsWith(sent)) changeText(latest.current.slice(sent.length).trimStart());
     } catch (e) {
       sendingText.current = "";
-      if (isMounted.current || !readDraft(sessionKey)) saveDraft(sessionKey, latest.current);
+      // After a switch, the message that failed goes in front of whatever was typed since.
+      saveDraft(sessionKey, isMounted.current ? latest.current : [sent, readDraft(sessionKey)].filter(Boolean).join("\n"));
       if (isMounted.current && !force && e instanceof HcError && /block/i.test(`${e.kind} ${e.message}`)) {
         Alert.alert("It is waiting on a question", "Typing now may answer its dialog.", [
           { text: "Cancel", style: "cancel" },
