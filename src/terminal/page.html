@@ -18,6 +18,7 @@
 <script>/*XTERM_JS*/</script>
 <script>/*FIT_JS*/</script>
 <script>/*IMAGE_JS*/</script>
+<script>/*PICTURES_JS*/</script>
 <script>
 (function () {
   var post = function (msg) { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); };
@@ -39,7 +40,9 @@
   term.loadAddon(fit);
   term.open(el);
   // Images agents draw (Kitty graphics), kept within a phone's memory.
-  term.loadAddon(new ImageAddon.ImageAddon({ storageLimit: 32 }));
+  var images = new ImageAddon.ImageAddon({ storageLimit: 32 });
+  term.loadAddon(images);
+  var pictures = attachPictures(term, images);
 
   // The encoding the program asked for mouse reports in (xterm keeps it private).
   var mouseEncoding = "DEFAULT";
@@ -256,6 +259,8 @@
       if (url && /^(https?:\/\/|mailto:)/i.test(url)) post({ type: "link", url: url });
       else {
         var cell = cellAt(touch.x, touch.y), data = click(cell);
+        // Ctrl+L makes the program redraw, and Claude then sends its pictures again.
+        if (cell && selfScrolls() && pictures.isMissingAt(cell.col, cell.row)) return post({ type: "input", data: "\x0c" });
         var typingLine = !!cell && Math.abs(cell.row - term.buffer.active.cursorY) <= 1;
         post({ type: "tap", click: data, keyboard: !data || typingLine });
       }

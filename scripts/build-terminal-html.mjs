@@ -14,6 +14,7 @@ const xtermCss = read("@xterm/xterm/css/xterm.css");
 const fitJs = read("@xterm/addon-fit/lib/addon-fit.js");
 const imageJs = read("@xterm/addon-image/lib/addon-image.js");
 const page = readFileSync(join(root, "src/terminal/page.html"), "utf8");
+const picturesJs = readFileSync(join(root, "src/terminal/pictures.js"), "utf8");
 // Icons from Nerd Fonts (prompts, file trees), as a fallback after the text font.
 const symbols = readFileSync(join(root, "assets/fonts/SymbolsNerdFontMono.woff2")).toString("base64");
 const symbolsCss = `@font-face { font-family: "NerdSymbols"; src: url(data:font/woff2;base64,${symbols}) format("woff2"); }`;
@@ -25,7 +26,8 @@ const html = page
   .replace("/*XTERM_CSS*/", () => xtermCss + "\n" + symbolsCss)
   .replace("/*XTERM_JS*/", () => safe(xtermJs))
   .replace("/*FIT_JS*/", () => safe(fitJs))
-  .replace("/*IMAGE_JS*/", () => safe(imageJs));
+  .replace("/*IMAGE_JS*/", () => safe(imageJs))
+  .replace("/*PICTURES_JS*/", () => safe(picturesJs));
 
 writeFileSync(
   join(root, "src/terminal/terminal-html.generated.ts"),
