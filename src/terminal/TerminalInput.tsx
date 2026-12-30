@@ -64,6 +64,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const capture = useRef<TextInput>(null);
   const mirror = useRef("");
   const latest = useRef(text);
+  const sendingText = useRef("");
+  const isMounted = useRef(true);
   const lastChange = useRef<Change | null>(null);
   const pendingSend = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,10 +87,20 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const changeText = (next: string) => {
     latest.current = next;
     setText(next);
-    saveDraft(sessionKey, next);
+    // A message still being sent isn't a draft: reopening must not offer it again.
+    const going = sendingText.current;
+    saveDraft(sessionKey, going && next.startsWith(going) ? next.slice(going.length).trimStart() : next);
   };
 
-  useEffect(() => cancelPendingSend, []);
+  // After a switch to another terminal, a send or photo still under way must
+  // leave this terminal's newer draft alone.
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      cancelPendingSend();
+    };
+  }, []);
 
   /** Bytes to the terminal; false when it is not attached yet. */
   const write = (chars: string) => {
@@ -150,14 +162,16 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     setSending(true);
     // Typing goes on while it sends; clear only the draft that went.
     const sent = latest.current;
-    // Leaving and coming back while it sends must not offer the same message again.
+    sendingText.current = sent;
     saveDraft(sessionKey, "");
     try {
       await call("terminal.send", { text: body, force });
-      if (latest.current.startsWith(sent)) changeText(latest.current.slice(sent.length).trimStart());
+      sendingText.current = "";
+      if (isMounted.current && latest.current.startsWith(sent)) changeText(latest.current.slice(sent.length).trimStart());
     } catch (e) {
-      saveDraft(sessionKey, latest.current);
-      if (!force && e instanceof HcError && /block/i.test(`${e.kind} ${e.message}`)) {
+      sendingText.current = "";
+      if (isMounted.current || !readDraft(sessionKey)) saveDraft(sessionKey, latest.current);
+      if (isMounted.current && !force && e instanceof HcError && /block/i.test(`${e.kind} ${e.message}`)) {
         Alert.alert("It is waiting on a question", "Typing now may answer its dialog.", [
           { text: "Cancel", style: "cancel" },
           { text: "Send anyway", onPress: () => void send(body, true) },
@@ -179,6 +193,9 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     const releasePhotos = holdPickedPhotos();
     setChoosing(false);
     setBusy(true);
+    const checkStillHere = () => {
+      if (!isMounted.current) throw new Error("You left the session before the photo was sent");
+    };
     try {
       const picked = await pick();
       const jpegs = (picked?.assets ?? []).flatMap((a) => (a.base64 ? [a.base64] : []));
@@ -186,6 +203,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       await inFront();
       const paths: string[] = [];
       for (const data of jpegs) {
+        checkStillHere();
         // The base64 data is always JPEG, whatever the source format. A line that
         // died while the picker was open drops under the put; send it again on the new one.
         const { path } = await call("terminal.put", { name: "photo.jpg", data }, { timeoutMs: 120_000, retry: true });
@@ -195,6 +213,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       // the draft after it settles. If it failed, its draft is still there and
       // goes first, as any draft does.
       while (inFlight.current) await inFlight.current;
+      checkStillHere();
       const draft = latest.current.trim();
       const list = paths.length === 1 ? `Photo from my phone: ${paths[0]}` : `Photos from my phone:\n${paths.join("\n")}`;
       await send(`${draft ? `${draft}\n\n` : ""}${list}`);

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Layout, Screen } from "../src/definition/layout";
 import { readDraft, saveDraft } from "../src/terminal/drafts";
-import { addModProps, findSidebarScreen } from "../src/ui/sidebar-state";
+import { addModProps, closeSidebar, findSidebarScreen, focusSession, isSessionFocused, openSidebar } from "../src/ui/sidebar-state";
 
 const list: Screen = { type: "block", id: "list", content: { mod: "tabs", props: { a: 1 } } };
 
@@ -22,4 +22,14 @@ test("the sidebar shows the layout's first tab, or its only screen", () => {
 test("added props reach every mod and keep the ones it had", () => {
   const column: Screen = { type: "column", id: "c", children: [list] };
   expect(addModProps(column, { current: "c:t1" })).toEqual({ ...column, children: [{ ...list, content: { mod: "tabs", props: { a: 1, current: "c:t1" } } }] });
+});
+
+test("leaving a terminal screen closes its sidebar, and a new one in front stays in front", () => {
+  const leaveFirst = focusSession();
+  openSidebar();
+  const leaveSecond = focusSession();
+  leaveFirst();
+  expect([isSessionFocused(), closeSidebar()]).toEqual([true, false]);
+  leaveSecond();
+  expect(isSessionFocused()).toBe(false);
 });

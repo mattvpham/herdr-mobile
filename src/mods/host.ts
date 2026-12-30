@@ -9,7 +9,7 @@ import { toBase64, utf8Encode } from "../hc/bytes";
 import type { Target } from "../hc/fleet";
 import { presize } from "../terminal/presize";
 import { fleetData, KNOWN_AGENTS } from "./data";
-import { closeSidebar } from "../ui/sidebar-state";
+import { closeSidebar, isSessionFocused } from "../ui/sidebar-state";
 import { selectTab } from "./nav";
 
 let screens = 0;
@@ -27,9 +27,10 @@ export const commandContext: CommandContext = {
     openScreen: (mod, props, title) => pushScreen({ pathname: "/screen/[id]", params: { id: String(++screens), mod, props: JSON.stringify(props ?? {}), title: title ?? "" } }),
     back: () => (router.canGoBack() ? router.back() : router.replace("/")),
     selectTab,
-    // From the sidebar the terminal screen switches in place, so Back still leaves it.
+    // The terminal screen switches in place, so Back still leaves it.
     showTerminal: (terminal) => {
-      if (closeSidebar()) router.setParams({ key: terminal });
+      closeSidebar();
+      if (isSessionFocused()) router.setParams({ key: terminal });
       else router.push({ pathname: "/session/[key]", params: { key: terminal } });
     },
     settings: () => pushScreen("/settings"),

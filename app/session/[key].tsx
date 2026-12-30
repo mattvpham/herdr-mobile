@@ -10,7 +10,7 @@ import { TerminalView, type TerminalHandle, type TerminalMode } from "../../src/
 import { SessionActions } from "../../src/ui/SessionActions";
 import { SheetAction } from "../../src/ui/Sheet";
 import { Sidebar } from "../../src/ui/Sidebar";
-import { closeSidebar, openSidebar, useSidebarOpen } from "../../src/ui/sidebar-state";
+import { closeSidebar, focusSession, openSidebar, useSidebarOpen } from "../../src/ui/sidebar-state";
 import { useKeyboardHeight } from "../../src/ui/keyboard";
 import { agentTitle } from "../../src/ui/session-display";
 import { colors, space } from "../../src/ui/theme";
@@ -20,7 +20,7 @@ export default function SessionScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const isOpen = useSidebarOpen();
   const isFocused = useIsFocused();
-  useEffect(() => () => void closeSidebar(), []);
+  useEffect(() => (isFocused ? focusSession() : undefined), [isFocused]);
   return (
     <View style={styles.screen}>
       <Session key={key} sessionKey={key} />
@@ -30,6 +30,7 @@ export default function SessionScreen() {
 }
 
 function Session({ sessionKey: key }: { sessionKey: string }) {
+  const isSidebarOpen = useSidebarOpen();
   useFleet();
   const settings = useSettings();
   // The session stays while its machine reconnects; only the connection comes and goes.
@@ -72,7 +73,7 @@ function Session({ sessionKey: key }: { sessionKey: string }) {
 
   const headerButtons = (
     <View style={styles.header}>
-      <Pressable hitSlop={10} onPress={openSidebar} accessibilityRole="button" accessibilityLabel="Open the sidebar">
+      <Pressable hitSlop={10} onPress={isSidebarOpen ? closeSidebar : openSidebar} accessibilityRole="button" accessibilityLabel={isSidebarOpen ? "Hide the sidebar" : "Open the sidebar"}>
         <Ionicons name="list-outline" size={24} color={colors.text} />
       </Pressable>
       <Pressable hitSlop={10} onPress={() => setActions(true)} disabled={!session} accessibilityRole="button" accessibilityLabel="Session actions">

@@ -25,14 +25,23 @@ export function Sidebar({ open, terminal }: { open: boolean; terminal: string })
   // The list starts on the first open and then keeps running, so later opens are instant.
   const [isStarted, setStarted] = useState(false);
 
+  const layout = def.layouts[def.settings.layout] ?? def.layouts.main;
+  const screen = useMemo(() => {
+    const found = layout ? findSidebarScreen(layout) : null;
+    return found && addModProps(found, { current: terminal });
+  }, [layout, terminal]);
+  const isShowing = open && screen !== null;
+  const isOpen = useSharedValue(isShowing);
+
   useEffect(() => {
-    shown.set(withTiming(open ? 1 : 0, SLIDE));
-    if (!open) return;
+    isOpen.set(isShowing);
+    shown.set(withTiming(isShowing ? 1 : 0, SLIDE));
+    if (!isShowing) return;
     setStarted(true);
     Keyboard.dismiss();
     const sub = BackHandler.addEventListener("hardwareBackPress", closeSidebar);
     return () => sub.remove();
-  }, [open, shown]);
+  }, [isShowing, isOpen, shown]);
 
   const panConfig = useMemo(
     (): PanGestureConfig => ({
@@ -46,22 +55,18 @@ export function Sidebar({ open, terminal }: { open: boolean; terminal: string })
       onDeactivate: (e) => {
         "worklet";
         const isClosing = !e.canceled && (e.translationX < -width / 3 || e.velocityX < -500);
-        shown.set(withTiming(isClosing ? 0 : 1, SLIDE));
+        // It may have been closed another way during the drag.
+        shown.set(withTiming(isOpen.get() && !isClosing ? 1 : 0, SLIDE));
         if (isClosing) scheduleOnRN(closeSidebar);
       },
     }),
-    [shown, width],
+    [isOpen, shown, width],
   );
   const pan = usePanGesture(panConfig);
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (shown.get() - 1) * width }] }));
 
-  const layout = def.layouts[def.settings.layout] ?? def.layouts.main;
-  const screen = useMemo(() => {
-    const found = layout ? findSidebarScreen(layout) : null;
-    return found && addModProps(found, { current: terminal });
-  }, [layout, terminal]);
   if (!isStarted || !screen) return null;
 
   return (
