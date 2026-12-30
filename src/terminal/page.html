@@ -139,7 +139,7 @@
   }
 
   window.addEventListener("touchstart", function (e) {
-    var caughtFling = !!flingTimer;
+    var caughtFling = !!flingTimer && selfScrolls();
     stopFling();
     if (e.touches.length !== 1) { touch = null; return; }
     var p = e.touches[0];
