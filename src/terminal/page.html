@@ -81,7 +81,8 @@
     }
   }
 
-  // One finger: a tap asks for the keyboard; dragging up or down scrolls, with a
+  // One finger: a tap clicks in a program that takes the mouse, and asks for the
+  // keyboard elsewhere or on the line being typed; dragging up or down scrolls, with a
   // fling. The normal screen scrolls its history. A full-screen program scrolls
   // itself: mouse wheel when it asked for the mouse, arrow keys otherwise.
   // Pinch zoom and panning a zoomed page stay with the WebView.
@@ -173,15 +174,40 @@
     "g"
   );
 
-  // The link under a point on the screen: an OSC 8 hyperlink, or a URL in the text.
-  function linkAt(x, y) {
+  // The screen cell under a point, from 0; null outside the terminal.
+  function cellAt(x, y) {
     var screen = el.querySelector(".xterm-screen");
     if (!screen) return null;
     var r = screen.getBoundingClientRect();
     if (x < r.left || y < r.top || x >= r.right || y >= r.bottom) return null;
-    var col = Math.floor((x - r.left) / r.width * term.cols);
+    return {
+      col: Math.floor((x - r.left) / r.width * term.cols),
+      row: Math.floor((y - r.top) / r.height * term.rows),
+    };
+  }
+
+  // A left click on a cell, for a full-screen program that asked for the mouse; null otherwise.
+  function click(cell) {
+    var tracking = term.modes.mouseTrackingMode;
+    if (!cell || !selfScrolls() || tracking === "none" || mouseEncoding === "SGR_PIXELS") return null;
+    var col = cell.col + 1, row = cell.row + 1;
+    if (mouseEncoding === "SGR") {
+      var at = ";" + col + ";" + row;
+      return "\x1b[<0" + at + "M" + (tracking === "x10" ? "" : "\x1b[<0" + at + "m");
+    }
+    // The old encoding goes out as UTF-8, which only keeps bytes below 128 whole.
+    if (col > 95 || row > 95) return null;
+    var pos = String.fromCharCode(32 + col, 32 + row);
+    return "\x1b[M " + pos + (tracking === "x10" ? "" : "\x1b[M#" + pos);
+  }
+
+  // The link under a point on the screen: an OSC 8 hyperlink, or a URL in the text.
+  function linkAt(x, y) {
+    var tapped = cellAt(x, y);
+    if (!tapped) return null;
+    var col = tapped.col;
     var buf = term.buffer.active;
-    var row = buf.viewportY + Math.floor((y - r.top) / r.height * term.rows);
+    var row = buf.viewportY + tapped.row;
     var line = buf.getLine(row);
     if (!line) return null;
 
@@ -224,7 +250,12 @@
     if (!touch) return;
     if (!touch.moved && Date.now() - touch.t < 350) {
       var url = linkAt(touch.x, touch.y);
-      post(url ? { type: "link", url: url } : { type: "tap" });
+      if (url) post({ type: "link", url: url });
+      else {
+        var cell = cellAt(touch.x, touch.y), data = click(cell);
+        var typingLine = !!cell && Math.abs(cell.row - term.buffer.active.cursorY) <= 1;
+        post({ type: "tap", click: data, keyboard: !data || typingLine });
+      }
     }
     else if (!touch.scrolling && !touch.zoomed && touch.dx > 80 && Math.abs(touch.dx) > 2 * Math.abs(touch.dy)) post({ type: "back" });
     else if (touch.scrolling) {
