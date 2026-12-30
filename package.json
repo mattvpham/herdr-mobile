@@ -9,7 +9,7 @@
     "postinstall": "node scripts/build-terminal-html.mjs && node scripts/build-mod-files.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "pretest": "node scripts/build-mod-files.mjs",
+    "pretest": "node scripts/build-mod-files.mjs && node scripts/build-terminal-html.mjs",
     "pretypecheck": "node scripts/build-mod-files.mjs"
   },
   "dependencies": {

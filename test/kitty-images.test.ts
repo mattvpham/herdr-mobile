@@ -109,7 +109,9 @@ describe("Pictures placed by placeholder cells", () => {
     term.loadAddon(addon);
     const pictures = attachPictures(term, addon);
     const write = (data: string) => new Promise<void>((resolve) => term.write(data, resolve));
-    return { addon, pictures, write };
+    const replies: string[] = [];
+    term.onData((data) => replies.push(data));
+    return { addon, pictures, replies, write };
   }
 
   test("a virtual placement is kept for its cells, not drawn at the cursor", async () => {
@@ -133,5 +135,18 @@ describe("Pictures placed by placeholder cells", () => {
     expect([...t.pictures.findPlacements().values()]).toEqual([
       { id, x: 2, y: -1, cols: 41, rows: 3, runs: [{ x: 2, y: 0, n: 41 }, { x: 2, y: 1, n: 41 }] },
     ]);
+  });
+
+  test("a virtual placement of a stored picture works and answers OK", async () => {
+    const t = open();
+    await t.write(cells(0, 41) + kitty(`a=t,f=100,i=${id}`, PNG) + kitty(`a=p,U=1,i=${id},c=41,r=2`));
+    expect(t.pictures.isMissingAt(0, 0)).toBe(false);
+    expect(t.replies).toEqual([`\x1b_Gi=${id};OK\x1b\\`, `\x1b_Gi=${id};OK\x1b\\`]);
+  });
+
+  test("an ordinary picture after a virtual one still draws at the cursor", async () => {
+    const t = open();
+    await t.write(kitty("a=T,U=1,q=2,f=100,i=1,c=4,r=2", PNG) + kitty("a=T,q=2,f=100", PNG));
+    expect(t.addon.getImageAtBufferCell(0, 0)).toBeDefined();
   });
 });
