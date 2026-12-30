@@ -139,10 +139,11 @@
   }
 
   window.addEventListener("touchstart", function (e) {
+    var caughtFling = !!flingTimer;
     stopFling();
     if (e.touches.length !== 1) { touch = null; return; }
     var p = e.touches[0];
-    touch = { x: p.clientX, y: p.clientY, t: Date.now(), moved: false, scrolling: false, zoomed: false, dx: 0, dy: 0 };
+    touch = { x: p.clientX, y: p.clientY, t: Date.now(), moved: false, scrolling: false, zoomed: false, caughtFling: caughtFling, dx: 0, dy: 0 };
     acc = 0; velocity = 0; lastY = p.clientY; lastT = Date.now();
   }, { passive: true, capture: true });
 
@@ -181,8 +182,8 @@
     var r = screen.getBoundingClientRect();
     if (x < r.left || y < r.top || x >= r.right || y >= r.bottom) return null;
     return {
-      col: Math.floor((x - r.left) / r.width * term.cols),
-      row: Math.floor((y - r.top) / r.height * term.rows),
+      col: Math.min(term.cols - 1, Math.floor((x - r.left) / r.width * term.cols)),
+      row: Math.min(term.rows - 1, Math.floor((y - r.top) / r.height * term.rows)),
     };
   }
 
@@ -248,9 +249,11 @@
 
   window.addEventListener("touchend", function (e) {
     if (!touch) return;
-    if (!touch.moved && Date.now() - touch.t < 350) {
+    if (!touch.moved && touch.caughtFling) { /* it only stopped the scroll */ }
+    else if (!touch.moved && Date.now() - touch.t < 350) {
       var url = linkAt(touch.x, touch.y);
-      if (url) post({ type: "link", url: url });
+      // The app opens only these (isSafeLink); a tap on any other link is a plain tap.
+      if (url && /^(https?:\/\/|mailto:)/i.test(url)) post({ type: "link", url: url });
       else {
         var cell = cellAt(touch.x, touch.y), data = click(cell);
         var typingLine = !!cell && Math.abs(cell.row - term.buffer.active.cursorY) <= 1;

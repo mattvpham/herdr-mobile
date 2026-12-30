@@ -168,10 +168,12 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       bracketed.current = !!msg.bracketedPaste;
     }
     else if (msg.type === "tap") {
-      if (msg.click) stream.current?.write(utf8Encode(msg.click));
-      // Like a click on desktop: the phone sets the size again.
-      const fit = fitRef.current;
-      if (mode === "fit" && fit) stream.current?.resize(fit.cols, fit.rows);
+      // Like a click on desktop: the phone sets the size again. The screen tapped was
+      // drawn for the old size, so that tap doesn't click.
+      const fit = mode === "fit" ? fitRef.current : null;
+      const isTakingSize = !!fit && (fit.cols !== cols || fit.rows !== rows);
+      if (fit) stream.current?.resize(fit.cols, fit.rows);
+      if (msg.click && !isTakingSize) stream.current?.write(utf8Encode(msg.click));
       if (msg.keyboard) onTap?.();
     }
     else if (msg.type === "link") {
