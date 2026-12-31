@@ -182,20 +182,18 @@ globalThis.attachPictures = function (term, addon) {
     requestAnimationFrame(draw);
   }
 
-  // Fonts draw a box for the placeholder, wider than its cell.
-  function hideGlyphs(range) {
-    var rows = term.element && term.element.querySelector(".xterm-rows");
-    for (var y = range.start; rows && y <= range.end; y++) {
-      var spans = rows.children[y] ? rows.children[y].children : [];
-      for (var i = 0; i < spans.length; i++) {
-        if (spans[i].textContent.indexOf(PLACEHOLDER) >= 0) spans[i].style.visibility = "hidden";
-      }
-    }
+  // Fonts draw a box for the placeholder, wider than its cell. Watching the rows also
+  // catches the redraws xterm doesn't report, as when a selection changes.
+  function hideGlyphs(changes) {
+    changes.forEach(function (change) {
+      change.addedNodes.forEach(function (node) {
+        if (node.style && node.textContent.indexOf(PLACEHOLDER) >= 0) node.style.visibility = "hidden";
+      });
+    });
   }
-  term.onRender(function (range) {
-    hideGlyphs(range);
-    schedule();
-  });
+  var rows = term.element && term.element.querySelector(".xterm-rows");
+  if (rows) new MutationObserver(hideGlyphs).observe(rows, { childList: true, subtree: true });
+  term.onRender(schedule);
 
   function isMissingAt(col, row) {
     return Array.from(findPlacements().values()).some(function (p) {

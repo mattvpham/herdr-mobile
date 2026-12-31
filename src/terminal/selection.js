@@ -66,7 +66,7 @@ globalThis.attachSelection = function (term, options) {
       var row = cell.row - term.buffer.active.viewportY;
       dot.style.display = row < 0 || row >= term.rows ? "none" : "block";
       dot.style.width = dot.style.height = size + "px";
-      dot.style.left = (i ? (cell.col + 1) * w : cell.col * w - size) + "px";
+      dot.style.left = Math.max(0, Math.min(i ? (cell.col + 1) * w : cell.col * w - size, box.offsetWidth - size)) + "px";
       // Under the text, or over its lower half on the last row, where below is off the screen.
       dot.style.top = Math.min((row + 1) * h, term.rows * h - size) + "px";
     });
