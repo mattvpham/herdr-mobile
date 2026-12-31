@@ -75,6 +75,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     },
   }));
 
+  // The selection goes with its terminal.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => onSelect?.(null), []);
+
   const post = (msg: object) =>
     web.current?.injectJavaScript(`window.hc && window.hc.receive(${JSON.stringify(msg)}); true;`);
 

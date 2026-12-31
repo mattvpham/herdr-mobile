@@ -363,8 +363,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   );
 });
 
-/** What to do with the text selected in a terminal. Without onQuote, as in a finished session, it only copies. */
-export function SelectionBar({ selected, terminal, onQuote }: { selected: Selection; terminal: RefObject<TerminalHandle | null>; onQuote?: (text: string) => void }) {
+/** What to do with the text selected in the terminal. */
+function SelectionBar({ selected, terminal, onQuote }: { selected: Selection; terminal: RefObject<TerminalHandle | null>; onQuote: (text: string) => void }) {
   useEffect(() => Vibration.vibrate(15), []);
   const finish = (use: (text: string) => void) => () => {
     const text = selectedText(selected);
@@ -373,7 +373,7 @@ export function SelectionBar({ selected, terminal, onQuote }: { selected: Select
   };
   return (
     <View style={[styles.keybar, styles.keybarContent, styles.selectionBar]}>
-      {onQuote && <Key label="Quote" active onPress={finish(onQuote)} />}
+      <Key label="Quote" active onPress={finish(onQuote)} />
       <Key label="Copy" onPress={finish((text) => void Clipboard.setStringAsync(text))} />
       <Key label="Cancel" onPress={() => terminal.current?.clearSelection()} />
     </View>

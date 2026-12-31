@@ -56,6 +56,12 @@ test("keeps the start of a first row that the terminal wrapped", () => {
   expect(selectedText({ rows, cols: COLS })).toBe("continuation\nindented");
 });
 
+test("keeps a message mark selected on its own, and adds no space after an empty first row", () => {
+  expect(selectedText({ rows: [{ row: "⏺ Hello", text: "⏺", partial: false, wrapped: false }], cols: COLS })).toBe("⏺");
+  const [first, second] = wholeRows("⏺ The importer retries each batch three", "  times before it gives up.");
+  expect(selectedText({ rows: [{ ...first, text: "", partial: true }, second], cols: COLS })).toBe("times before it gives up.");
+});
+
 test("adds a quote under the draft, ready to write below", () => {
   expect(addQuote("", "one\n\ntwo")).toBe("> one\n>\n> two\n\n");
   expect(addQuote("Look at this", "one")).toBe("Look at this\n\n> one\n\n");

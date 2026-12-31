@@ -107,3 +107,17 @@ test("takes a wide character whole from either of its cells", async () => {
   selection.drop();
   expect(readLast()).toBe("ab あ");
 });
+
+test("a drag that ends on a wide character's second cell still takes it", async () => {
+  const { selection, readLast } = await openTerminal("あいう cd");
+  selection.press(at(7), at(0));
+  selection.drag(at(1), at(0));
+  selection.drop();
+  expect(readLast()).toBe("あいう cd");
+});
+
+test("a wide space ends a word", async () => {
+  const { selection, readLast } = await openTerminal("ab\u3000cd");
+  selection.press(at(4), at(0));
+  expect(readLast()).toBe("cd");
+});
