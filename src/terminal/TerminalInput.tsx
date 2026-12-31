@@ -1,13 +1,13 @@
-// Everything that types into a terminal: the key bar, direct typing through a
-// hidden field, the message composer, and photos from the camera or the phone's
-// gallery. Raw bytes go on the attach stream (instant, and hc's "someone is
+// Everything that types into a terminal: the key bar (while text is selected, what
+// to do with it), direct typing through a hidden field, the message composer, and
+// photos from the camera or the phone's gallery. Raw bytes go on the attach stream (instant, and hc's "someone is
 // typing" hold doesn't apply to them); before it is attached, keys and text go
 // through hc instead.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react";
-import { Alert, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { utf8Encode } from "../hc/bytes";
 import { fleet } from "../fleet-store";
@@ -20,6 +20,7 @@ import type { TerminalHandle } from "./TerminalView";
 import { enterSends, SEND_DELAY_MS, withoutTypedNewline, type Change } from "./composer";
 import { readDraft, saveDraft } from "./drafts";
 import { cleanPaste, stripControls } from "./paste";
+import { addQuote, selectedText, type Selection } from "./quote";
 import { holdPickedPhotos } from "../cache";
 import { typedText, withCtrl } from "./typing";
 
@@ -30,6 +31,8 @@ type Props = {
   sessionKey: string;
   terminal: RefObject<TerminalHandle | null>;
   keyboardHeight: number;
+  /** Text selected on the terminal's screen. */
+  selected: Selection | null;
 };
 
 const NAMED: Record<string, string> = { " ": "space", "\x7f": "backspace", "\r": "enter" };
@@ -47,7 +50,7 @@ const inFront = () =>
         const sub = AppState.addEventListener("change", (s) => s === "active" && (sub.remove(), done()));
       });
 
-export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function TerminalInput({ sessionKey, terminal, keyboardHeight }, ref) {
+export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function TerminalInput({ sessionKey, terminal, keyboardHeight, selected }, ref) {
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const message = settings.inputMode === "message";
@@ -62,6 +65,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const picking = useRef(false);
   const [choosing, setChoosing] = useState(false);
   const capture = useRef<TextInput>(null);
+  const composer = useRef<TextInput>(null);
   const mirror = useRef("");
   const latest = useRef(text);
   const sendingText = useRef("");
@@ -101,6 +105,15 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       cancelPendingSend();
     };
   }, []);
+
+  // The quote goes into the message box even when typing directly, where there is no draft to add it to.
+  const quoteSelected = (quoted: string) => {
+    cancelPendingSend();
+    changeText(addQuote(latest.current, quoted));
+    if (!message) setMode("message");
+    // The message box may only mount with the next render.
+    setTimeout(() => focusField(composer.current), 80);
+  };
 
   /** Bytes to the terminal; false when it is not attached yet. */
   const write = (chars: string) => {
@@ -157,6 +170,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     cancelPendingSend();
     const body = stripControls(message).trimEnd();
     if (!body.trim() || inFlight.current) return;
+    terminal.current?.clearSelection();
     let settle!: () => void;
     inFlight.current = new Promise((done) => (settle = done));
     setSending(true);
@@ -260,14 +274,16 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
 
   // Android keeps a hidden field focused after the keyboard is dismissed; blur
   // first so focusing opens the keyboard again.
-  const openKeyboard = () => {
-    if (message) return;
-    const input = capture.current;
+  const focusField = (input: TextInput | null) => {
     if (!input) return;
     if (input.isFocused()) {
       input.blur();
       setTimeout(() => input.focus(), 60);
     } else input.focus();
+  };
+
+  const openKeyboard = () => {
+    if (!message) focusField(capture.current);
   };
 
   useImperativeHandle(ref, () => ({ openKeyboard }));
@@ -283,22 +299,27 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
 
   return (
     <>
-      <ScrollView horizontal style={styles.keybar} contentContainerStyle={styles.keybarContent} keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>
-        <Key label="" icon={message ? "keypad-outline" : "chatbox-outline"} accessibilityLabel={message ? "Type directly" : "Write a message"} onPress={() => setMode(message ? "direct" : "message")} />
-        {keyboardHeight > 0 ? (
-          <Key label="" icon="chevron-down" accessibilityLabel="Hide keyboard" onPress={() => Keyboard.dismiss()} />
-        ) : (
-          !message && <Key label="keyboard" onPress={openKeyboard} />
-        )}
-        <Key label="" icon={busy ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Send photos to the agent" onPress={() => !busy && setChoosing(true)} />
-        <Key label="ctrl" active={ctrl} onPress={() => setCtrl((c) => !c)} />
-        {KEY_BAR.map((k) => (
-          <Key key={k.label} label={k.label} onPress={() => pressKey(k.key)} />
-        ))}
-      </ScrollView>
+      {selected ? (
+        <SelectionBar selected={selected} terminal={terminal} onQuote={quoteSelected} />
+      ) : (
+        <ScrollView horizontal style={styles.keybar} contentContainerStyle={styles.keybarContent} keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>
+          <Key label="" icon={message ? "keypad-outline" : "chatbox-outline"} accessibilityLabel={message ? "Type directly" : "Write a message"} onPress={() => setMode(message ? "direct" : "message")} />
+          {keyboardHeight > 0 ? (
+            <Key label="" icon="chevron-down" accessibilityLabel="Hide keyboard" onPress={() => Keyboard.dismiss()} />
+          ) : (
+            !message && <Key label="keyboard" onPress={openKeyboard} />
+          )}
+          <Key label="" icon={busy ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Send photos to the agent" onPress={() => !busy && setChoosing(true)} />
+          <Key label="ctrl" active={ctrl} onPress={() => setCtrl((c) => !c)} />
+          {KEY_BAR.map((k) => (
+            <Key key={k.label} label={k.label} onPress={() => pressKey(k.key)} />
+          ))}
+        </ScrollView>
+      )}
       {message ? (
         <View style={[styles.composer, { paddingBottom: Math.max(bottom, space.sm) }]}>
           <TextInput
+            ref={composer}
             style={styles.input}
             value={text}
             onChangeText={onMessageChange}
@@ -342,6 +363,23 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   );
 });
 
+/** What to do with the text selected in the terminal. */
+function SelectionBar({ selected, terminal, onQuote }: { selected: Selection; terminal: RefObject<TerminalHandle | null>; onQuote: (text: string) => void }) {
+  useEffect(() => Vibration.vibrate(15), []);
+  const finish = (use: (text: string) => void) => () => {
+    const text = selectedText(selected);
+    terminal.current?.clearSelection();
+    if (text) use(text);
+  };
+  return (
+    <View style={[styles.keybar, styles.keybarContent, styles.selectionBar]}>
+      <Key label="Quote" active onPress={finish(onQuote)} />
+      <Key label="Copy" onPress={finish((text) => void Clipboard.setStringAsync(text))} />
+      <Key label="Cancel" onPress={() => terminal.current?.clearSelection()} />
+    </View>
+  );
+}
+
 function Key({ label, icon, onPress, active, accessibilityLabel }: { label: string; icon?: keyof typeof Ionicons.glyphMap; onPress: () => void; active?: boolean; accessibilityLabel?: string }) {
   return (
     <Pressable
@@ -359,6 +397,7 @@ function Key({ label, icon, onPress, active, accessibilityLabel }: { label: stri
 const styles = StyleSheet.create({
   keybar: { flexGrow: 0, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   keybarContent: { padding: space.sm - 2, gap: space.sm - 2 },
+  selectionBar: { flexDirection: "row" },
   key: { minWidth: 40, paddingHorizontal: space.md - 2, height: 36, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh, alignItems: "center", justifyContent: "center" },
   keyActive: { backgroundColor: colors.accent },
   keyPressed: { backgroundColor: colors.border },

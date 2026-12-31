@@ -19,6 +19,7 @@
 <script>/*FIT_JS*/</script>
 <script>/*IMAGE_JS*/</script>
 <script>/*PICTURES_JS*/</script>
+<script>/*SELECTION_JS*/</script>
 <script>
 (function () {
   var post = function (msg) { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); };
@@ -31,7 +32,7 @@
     disableStdin: true,
     cursorBlink: false,
     allowProposedApi: true,
-    theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#e6edf3" },
+    theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#e6edf3", selectionBackground: "#264f78", selectionInactiveBackground: "#264f78" },
     // A tap opens links (linkAt below); xterm's own handler would confirm() and
     // window.open, which WKWebView ignores.
     linkHandler: { activate: function () {} },
@@ -43,6 +44,22 @@
   var images = new ImageAddon.ImageAddon({ storageLimit: 32 });
   term.loadAddon(images);
   var pictures = attachPictures(term, images);
+
+  // Output that came while text is selected: drawn once the selection ends, so the
+  // text stays put. Unacknowledged meanwhile, so the core keeps no long backlog.
+  var held = [];
+  function write(data) {
+    term.write(data, function () {
+      post({ type: "written", bytes: data.length });
+      checkModes();
+    });
+  }
+  var selection = attachSelection(term, {
+    onChange: function (selected) {
+      post({ type: "selection", selected: selected });
+      if (!selected) held.splice(0).forEach(write);
+    },
+  });
 
   // The encoding the program asked for mouse reports in (xterm keeps it private).
   var mouseEncoding = "DEFAULT";
@@ -89,6 +106,9 @@
   // fling. The normal screen scrolls its history. A full-screen program scrolls
   // itself: mouse wheel when it asked for the mouse, arrow keys otherwise.
   // Pinch zoom and panning a zoomed page stay with the WebView.
+  // Holding still selects the word there; until that ends, a drag from the word or
+  // from a handle changes the selection, and a tap elsewhere ends it.
+  var HOLD_MS = 400, holdTimer = null;
   var touch = null, acc = 0, lastY = 0, lastT = 0, velocity = 0, flingTimer = null;
 
   function rowHeight() {
@@ -141,26 +161,59 @@
     }, 16);
   }
 
+  function endTouch() {
+    clearTimeout(holdTimer);
+    selection.drop();
+    touch = null;
+  }
+
+  // The WebView's own long press menu.
+  window.addEventListener("contextmenu", function (e) { e.preventDefault(); e.stopPropagation(); }, { capture: true });
+
+  // xterm drops its highlight on a mouse press, which would leave the output held.
+  window.addEventListener("mousedown", function (e) {
+    if (!selection.isOn()) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, { capture: true });
+
   window.addEventListener("touchstart", function (e) {
     var caughtFling = !!flingTimer && selfScrolls();
     stopFling();
-    if (e.touches.length !== 1) { touch = null; return; }
+    endTouch();
+    if (e.touches.length !== 1) return;
     var p = e.touches[0];
+    if (selection.grab(p.clientX, p.clientY)) return;
+    if (!caughtFling) holdTimer = setTimeout(function () {
+      if (!touch || touch.moved) return;
+      // Straight from one word to the next: clearing first would let held output move the text.
+      if (selection.press(touch.x, touch.y)) touch = null;
+      else selection.clear();
+    }, HOLD_MS);
     touch = { x: p.clientX, y: p.clientY, t: Date.now(), moved: false, scrolling: false, zoomed: false, caughtFling: caughtFling, dx: 0, dy: 0 };
     acc = 0; velocity = 0; lastY = p.clientY; lastT = Date.now();
   }, { passive: true, capture: true });
 
   window.addEventListener("touchmove", function (e) {
+    if (e.touches.length !== 1) return endTouch();
+    if (selection.isDragging()) {
+      e.preventDefault();
+      e.stopPropagation();
+      selection.drag(e.touches[0].clientX, e.touches[0].clientY);
+      return;
+    }
     if (!touch) return;
-    if (e.touches.length !== 1) { touch = null; return; }
     var p = e.touches[0], dx = p.clientX - touch.x, dy = p.clientY - touch.y;
     touch.dx = dx; touch.dy = dy;
     if (!touch.moved && dx * dx + dy * dy > 100) {
       touch.moved = true;
+      clearTimeout(holdTimer);
       var zoomed = window.visualViewport && window.visualViewport.scale > 1.01;
       touch.zoomed = !!zoomed;
       touch.scrolling = Math.abs(dy) > Math.abs(dx) && !zoomed;
       lastY = p.clientY; lastT = Date.now();
+      // The app's own history scrolls under a selection; a program that scrolls itself redraws it.
+      if (touch.scrolling && selfScrolls()) selection.clear();
     }
     if (!touch.scrolling) return;
     e.preventDefault();
@@ -251,6 +304,14 @@
   }
 
   window.addEventListener("touchend", function (e) {
+    var isTapOff = !!touch && !touch.moved && selection.isOn();
+    if (selection.isDragging() || isTapOff) {
+      // No mouse events after it: xterm would drop the highlight, or click.
+      e.preventDefault();
+      if (isTapOff) selection.clear();
+      return endTouch();
+    }
+    clearTimeout(holdTimer);
     if (!touch) return;
     if (!touch.moved && touch.caughtFling) { /* it only stopped the scroll */ }
     else if (!touch.moved && Date.now() - touch.t < 350) {
@@ -273,9 +334,9 @@
       if (Math.abs(velocity) > 0.3 && Date.now() - lastT < 80) fling(velocity);
     }
     touch = null;
-  }, { passive: true, capture: true });
+  }, { passive: false, capture: true });
 
-  window.addEventListener("touchcancel", function () { touch = null; }, { passive: true, capture: true });
+  window.addEventListener("touchcancel", endTouch, { passive: true, capture: true });
   var size = { cols: 80, rows: 24 };
 
   // View mode: the terminal keeps its own size, scaled to the screen width.
@@ -312,11 +373,12 @@
     receive: function (msg) {
       if (msg.type === "write") {
         var data = bytes(msg.data);
-        term.write(data, function () {
-          post({ type: "written", bytes: data.length });
-          checkModes();
-        });
+        if (selection.isOn()) held.push(data);
+        else write(data);
       } else if (msg.type === "reset") {
+        // What was held belongs to the attach that ended.
+        held = [];
+        selection.clear();
         term.reset();
         mouseEncoding = "DEFAULT";
         checkModes();
@@ -331,7 +393,10 @@
         term.options.fontSize = msg.size;
         layout();
       } else if (msg.type === "bottom") {
+        selection.clear();
         term.scrollToBottom();
+      } else if (msg.type === "deselect") {
+        selection.clear();
       }
     },
   };
