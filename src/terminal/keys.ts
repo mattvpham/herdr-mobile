@@ -4,7 +4,7 @@
 export type KeyName =
   | "esc" | "enter" | "tab" | "shift+tab" | "backspace"
   | "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown"
-  | "ctrl+c" | "ctrl+d" | "ctrl+r" | "ctrl+z" | "ctrl+l";
+  | "ctrl+c" | "ctrl+d" | "ctrl+r" | "ctrl+z" | "ctrl+l" | "ctrl+o";
 
 /** The key bar, in order. "paste" is the clipboard; single characters type themselves. */
 export const KEY_BAR: { label: string; key: string }[] = [
@@ -17,6 +17,7 @@ export const KEY_BAR: { label: string; key: string }[] = [
   { label: "→", key: "right" },
   { label: "⏎", key: "enter" },
   { label: "^C", key: "ctrl+c" },
+  { label: "^O", key: "ctrl+o" },
   { label: "paste", key: "paste" },
   { label: "1", key: "1" },
   { label: "2", key: "2" },
