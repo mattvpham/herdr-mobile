@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { clearPickedPhotos, clearRemoteImages } from "../src/cache";
 import { fleet, startFleet } from "../src/fleet-store";
 import { startDefinition } from "../src/definition/controller";
 import { loadShared } from "../src/mods/shared";
@@ -14,6 +15,8 @@ import { colors } from "../src/ui/theme";
 
 export default function Layout() {
   useEffect(() => {
+    clearPickedPhotos();
+    clearRemoteImages();
     void loadSettings();
     void loadShared();
     void startFleet();

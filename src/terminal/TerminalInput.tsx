@@ -18,6 +18,8 @@ import { colors, fonts, radius, space } from "../ui/theme";
 import { KEY_BAR, keyBytes } from "./keys";
 import type { TerminalHandle } from "./TerminalView";
 import { enterSends, SEND_DELAY_MS, withoutTypedNewline, type Change } from "./composer";
+import { cleanPaste, stripControls } from "./paste";
+import { holdPickedPhotos } from "../cache";
 import { typedText, withCtrl } from "./typing";
 
 export type TerminalInputHandle = { openKeyboard(): void };
@@ -126,14 +128,14 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   // The clipboard as one paste: wrapped when the program asked for bracketed
   // paste, so a multi-line paste doesn't run line by line.
   const paste = async () => {
-    const clip = (await Clipboard.getStringAsync()).replace(/\r?\n/g, "\r");
+    const clip = cleanPaste(await Clipboard.getStringAsync());
     if (!clip) return;
     const wrapped = terminal.current?.bracketedPaste() ? `\x1b[200~${clip}\x1b[201~` : clip;
     if (!write(wrapped)) call("terminal.send", { text: clip }).catch(fail);
   };
 
   const onCaptureChange = (next: string) => {
-    const out = typedText(mirror.current, next);
+    const out = typedText(stripControls(mirror.current), stripControls(next));
     mirror.current = next;
     typeRaw(out);
     // The line went to the terminal: start the mirror over.
@@ -149,7 +151,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
 
   const send = async (message: string, force = false) => {
     cancelPendingSend();
-    const body = message.trimEnd();
+    const body = stripControls(message).trimEnd();
     if (!body.trim() || inFlight.current) return;
     let settle!: () => void;
     inFlight.current = new Promise((done) => (settle = done));
@@ -179,6 +181,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const sendPhotos = async (pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
     if (picking.current) return;
     picking.current = true;
+    const releasePhotos = holdPickedPhotos();
     setChoosing(false);
     setBusy(true);
     const session = sessionKey;
@@ -209,6 +212,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     } catch (e) {
       fail(e);
     } finally {
+      releasePhotos();
       picking.current = false;
       setBusy(false);
     }

@@ -9,7 +9,6 @@
     "postinstall": "node scripts/build-terminal-html.mjs && node scripts/build-mod-files.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "publish:update": "eas update --channel preview --platform android --environment preview --non-interactive",
     "pretest": "node scripts/build-mod-files.mjs",
     "pretypecheck": "node scripts/build-mod-files.mjs"
   },
@@ -29,7 +28,6 @@
     "expo-image-picker": "~57.0.22",
     "expo-linking": "~57.0.12",
     "expo-modules-core": "~57.0.24",
-    "expo-notifications": "^57.0.24",
     "expo-router": "~57.0.25",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
@@ -48,7 +46,6 @@
     "@jitl/quickjs-ng-wasmfile-release-sync": "0.32.0",
     "@types/node": "^22.0.0",
     "@types/react": "~19.2.18",
-    "eas-cli": "^27.2.0",
     "esbuild": "^0.28.2",
     "quickjs-emscripten-core": "0.32.0",
     "typescript": "~6.0.3",

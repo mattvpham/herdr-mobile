@@ -269,9 +269,5 @@ public class HcSshModule: Module {
       self.setLine(id, nil)
       line.root.close(promise: nil)
     }
-
-    // iOS suspends the app's sockets in the background and has no foreground service to prevent it.
-    Function("startWatching") { (_: String, _: String) in }
-    Function("stopWatching") {}
   }
 }
