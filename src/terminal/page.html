@@ -170,6 +170,13 @@
   // The WebView's own long press menu.
   window.addEventListener("contextmenu", function (e) { e.preventDefault(); e.stopPropagation(); }, { capture: true });
 
+  // xterm drops its highlight on a mouse press, which would leave the output held.
+  window.addEventListener("mousedown", function (e) {
+    if (!selection.isOn()) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, { capture: true });
+
   window.addEventListener("touchstart", function (e) {
     var caughtFling = !!flingTimer && selfScrolls();
     stopFling();
@@ -179,8 +186,9 @@
     if (selection.grab(p.clientX, p.clientY)) return;
     if (!caughtFling) holdTimer = setTimeout(function () {
       if (!touch || touch.moved) return;
-      selection.clear();
+      // Straight from one word to the next: clearing first would let held output move the text.
       if (selection.press(touch.x, touch.y)) touch = null;
+      else selection.clear();
     }, HOLD_MS);
     touch = { x: p.clientX, y: p.clientY, t: Date.now(), moved: false, scrolling: false, zoomed: false, caughtFling: caughtFling, dx: 0, dy: 0 };
     acc = 0; velocity = 0; lastY = p.clientY; lastT = Date.now();

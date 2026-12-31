@@ -106,26 +106,13 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     };
   }, []);
 
-  const isSelecting = selected !== null;
-  useEffect(() => {
-    if (isSelecting) Vibration.vibrate(15);
-  }, [isSelecting]);
-
   // The quote goes into the message box even when typing directly, where there is no draft to add it to.
-  const quoteSelected = () => {
-    const quoted = selected && selectedText(selected);
-    terminal.current?.clearSelection();
-    if (!quoted) return;
+  const quoteSelected = (quoted: string) => {
     cancelPendingSend();
     changeText(addQuote(latest.current, quoted));
     if (!message) setMode("message");
     // The message box may only mount with the next render.
     setTimeout(() => focusField(composer.current), 80);
-  };
-
-  const copySelected = () => {
-    if (selected) void Clipboard.setStringAsync(selectedText(selected));
-    terminal.current?.clearSelection();
   };
 
   /** Bytes to the terminal; false when it is not attached yet. */
@@ -313,11 +300,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   return (
     <>
       {selected ? (
-        <View style={[styles.keybar, styles.keybarContent, styles.selectionBar]}>
-          <Key label="Quote" active onPress={quoteSelected} />
-          <Key label="Copy" onPress={copySelected} />
-          <Key label="Cancel" onPress={() => terminal.current?.clearSelection()} />
-        </View>
+        <SelectionBar selected={selected} terminal={terminal} onQuote={quoteSelected} />
       ) : (
         <ScrollView horizontal style={styles.keybar} contentContainerStyle={styles.keybarContent} keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>
           <Key label="" icon={message ? "keypad-outline" : "chatbox-outline"} accessibilityLabel={message ? "Type directly" : "Write a message"} onPress={() => setMode(message ? "direct" : "message")} />
@@ -379,6 +362,23 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     </>
   );
 });
+
+/** What to do with the text selected in a terminal. Without onQuote, as in a finished session, it only copies. */
+export function SelectionBar({ selected, terminal, onQuote }: { selected: Selection; terminal: RefObject<TerminalHandle | null>; onQuote?: (text: string) => void }) {
+  useEffect(() => Vibration.vibrate(15), []);
+  const finish = (use: (text: string) => void) => () => {
+    const text = selectedText(selected);
+    terminal.current?.clearSelection();
+    if (text) use(text);
+  };
+  return (
+    <View style={[styles.keybar, styles.keybarContent, styles.selectionBar]}>
+      {onQuote && <Key label="Quote" active onPress={finish(onQuote)} />}
+      <Key label="Copy" onPress={finish((text) => void Clipboard.setStringAsync(text))} />
+      <Key label="Cancel" onPress={() => terminal.current?.clearSelection()} />
+    </View>
+  );
+}
 
 function Key({ label, icon, onPress, active, accessibilityLabel }: { label: string; icon?: keyof typeof Ionicons.glyphMap; onPress: () => void; active?: boolean; accessibilityLabel?: string }) {
   return (

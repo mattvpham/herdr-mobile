@@ -68,7 +68,11 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     appCursor: () => appCursor.current,
     bracketedPaste: () => bracketed.current,
     scrollToBottom: () => post({ type: "bottom" }),
-    clearSelection: () => post({ type: "deselect" }),
+    clearSelection: () => {
+      // At once: a second tap on Quote must not quote again.
+      onSelect?.(null);
+      post({ type: "deselect" });
+    },
   }));
 
   const post = (msg: object) =>

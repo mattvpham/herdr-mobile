@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fleet, useFleet } from "../../src/fleet-store";
 import { useSettings } from "../../src/settings";
 import type { Selection } from "../../src/terminal/quote";
-import { TerminalInput, type TerminalInputHandle } from "../../src/terminal/TerminalInput";
+import { SelectionBar, TerminalInput, type TerminalInputHandle } from "../../src/terminal/TerminalInput";
 import { TerminalView, type TerminalHandle, type TerminalMode } from "../../src/terminal/TerminalView";
 import { SessionActions } from "../../src/ui/SessionActions";
 import { SheetAction } from "../../src/ui/Sheet";
@@ -116,7 +116,10 @@ function Session({ sessionKey: key }: { sessionKey: string }) {
       {live && session ? (
         <TerminalInput ref={input} sessionKey={key} terminal={terminal} keyboardHeight={keyboard} selected={selected} />
       ) : (
-        <View style={{ height: Math.max(insets.bottom, space.sm) }} />
+        <>
+          {selected && <SelectionBar selected={selected} terminal={terminal} />}
+          <View style={{ height: Math.max(insets.bottom, space.sm) }} />
+        </>
       )}
       <SessionActions session={actions ? session ?? null : null} onClose={() => setActions(false)}>
         <SheetAction

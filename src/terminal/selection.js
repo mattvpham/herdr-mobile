@@ -8,8 +8,19 @@ globalThis.attachSelection = function (term, options) {
   var handles = [];
 
   function isBefore(a, b) { return a.row < b.row || (a.row === b.row && a.col < b.col); }
-  function start() { return isBefore(head, anchor) ? head : anchor; }
-  function end() { return isBefore(head, anchor) ? anchor : head; }
+  // A wide character is two cells, the second with no width: take both or neither.
+  function widthAt(cell) {
+    var line = term.buffer.active.getLine(cell.row), c = line && line.getCell(cell.col);
+    return c ? c.getWidth() : 1;
+  }
+  function start() {
+    var cell = isBefore(head, anchor) ? head : anchor;
+    return cell.col > 0 && widthAt(cell) === 0 ? { row: cell.row, col: cell.col - 1 } : cell;
+  }
+  function end() {
+    var cell = isBefore(head, anchor) ? anchor : head;
+    return cell.col < term.cols - 1 && widthAt(cell) === 2 ? { row: cell.row, col: cell.col + 1 } : cell;
+  }
   function screen() { return term.element && term.element.querySelector(".xterm-screen"); }
 
   function findWord(cell) {
@@ -17,8 +28,8 @@ globalThis.attachSelection = function (term, options) {
     if (!line) return null;
     function isBlank(col) {
       var c = line.getCell(col);
-      // A wide character's second cell has no text of its own.
-      return !c || (c.getWidth() !== 0 && !c.getChars().trim());
+      if (c && c.getWidth() === 0 && col > 0) return isBlank(col - 1);
+      return !c || !c.getChars().trim();
     }
     var col = cell.col;
     for (var d = 0; isBlank(col) && d < term.cols; d++) {

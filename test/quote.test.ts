@@ -29,7 +29,8 @@ test("keeps list items apart and joins what wraps within one", () => {
 
 test("keeps short rows, code indents and tables as they are", () => {
   expect(read("  if (ready) {", "    send();", "  }")).toBe("if (ready) {\n  send();\n}");
-  expect(read("│ one two three four five six seven │ 1 │", "│ two                               │ 2 │")).toContain("\n");
+  const table = ["│ one two three four five six seven │ 1 │", "│ two                               │ 2 │"];
+  expect(read(...table)).toBe(table.join("\n"));
 });
 
 test("starts mid-row, with later rows losing their own indent", () => {
@@ -45,6 +46,14 @@ test("puts rows that the terminal wrapped back together exactly", () => {
     { row: "three", text: "three", partial: false, wrapped: true },
   ];
   expect(selectedText({ rows, cols: 8 })).toBe("one two three");
+});
+
+test("keeps the start of a first row that the terminal wrapped", () => {
+  const rows = [
+    { row: "continuation", text: "continuation", partial: false, wrapped: true },
+    { row: "    indented", text: "    indented", partial: false, wrapped: false },
+  ];
+  expect(selectedText({ rows, cols: COLS })).toBe("continuation\nindented");
 });
 
 test("adds a quote under the draft, ready to write below", () => {
