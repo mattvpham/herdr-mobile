@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,12 +9,28 @@ import { TerminalInput, type TerminalInputHandle } from "../../src/terminal/Term
 import { TerminalView, type TerminalHandle, type TerminalMode } from "../../src/terminal/TerminalView";
 import { SessionActions } from "../../src/ui/SessionActions";
 import { SheetAction } from "../../src/ui/Sheet";
+import { Sidebar } from "../../src/ui/Sidebar";
+import { closeSidebar, focusSession, openSidebar, useSidebarOpen } from "../../src/ui/sidebar-state";
 import { useKeyboardHeight } from "../../src/ui/keyboard";
 import { agentTitle } from "../../src/ui/session-display";
 import { colors, space } from "../../src/ui/theme";
 
+// The sidebar outlives a switch to another terminal; everything about one terminal starts over.
 export default function SessionScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
+  const isOpen = useSidebarOpen();
+  const isFocused = useIsFocused();
+  useEffect(() => (isFocused ? focusSession() : undefined), [isFocused]);
+  return (
+    <View style={styles.screen}>
+      <Session key={key} sessionKey={key} />
+      <Sidebar open={isOpen && isFocused} terminal={key} />
+    </View>
+  );
+}
+
+function Session({ sessionKey: key }: { sessionKey: string }) {
+  const isSidebarOpen = useSidebarOpen();
   useFleet();
   const settings = useSettings();
   // The session stays while its machine reconnects; only the connection comes and goes.
@@ -55,10 +71,15 @@ export default function SessionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.state]);
 
-  const actionsButton = (
-    <Pressable hitSlop={10} onPress={() => setActions(true)} disabled={!session} accessibilityRole="button" accessibilityLabel="Session actions">
-      <Ionicons name="ellipsis-vertical" size={22} color={colors.text} />
-    </Pressable>
+  const headerButtons = (
+    <View style={styles.header}>
+      <Pressable hitSlop={10} onPress={isSidebarOpen ? closeSidebar : openSidebar} accessibilityRole="button" accessibilityLabel={isSidebarOpen ? "Hide the sidebar" : "Open the sidebar"}>
+        <Ionicons name="list-outline" size={24} color={colors.text} />
+      </Pressable>
+      <Pressable hitSlop={10} onPress={() => setActions(true)} disabled={!session} accessibilityRole="button" accessibilityLabel="Session actions">
+        <Ionicons name="ellipsis-vertical" size={22} color={colors.text} />
+      </Pressable>
+    </View>
   );
 
   return (
@@ -66,9 +87,9 @@ export default function SessionScreen() {
       <Stack.Screen
         options={{
           title: title.current,
-          headerRight: () => actionsButton,
+          headerRight: () => headerButtons,
           // See app/index.tsx: no light Liquid Glass pill behind the button on iOS 26.
-          unstable_headerRightItems: () => [{ type: "custom", element: actionsButton, hidesSharedBackground: true }],
+          unstable_headerRightItems: () => [{ type: "custom", element: headerButtons, hidesSharedBackground: true }],
         }}
       />
       {t && session ? (
@@ -82,7 +103,7 @@ export default function SessionScreen() {
           mode={view}
           fontSize={settings.fontSize}
           onTap={() => input.current?.openKeyboard()}
-          onSwipeBack={back}
+          onSwipeRight={openSidebar}
         />
       ) : (
         <View style={styles.gone}>
@@ -110,6 +131,7 @@ export default function SessionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  header: { flexDirection: "row", alignItems: "center", gap: 20 },
   gone: { flex: 1, alignItems: "center", justifyContent: "center" },
   muted: { color: colors.muted },
 });

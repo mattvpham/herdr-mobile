@@ -260,7 +260,7 @@
         post({ type: "tap", click: data, keyboard: !data || typingLine });
       }
     }
-    else if (!touch.scrolling && !touch.zoomed && touch.dx > 80 && Math.abs(touch.dx) > 2 * Math.abs(touch.dy)) post({ type: "back" });
+    else if (!touch.scrolling && !touch.zoomed && touch.dx > 80 && Math.abs(touch.dx) > 2 * Math.abs(touch.dy)) post({ type: "swipeRight" });
     else if (touch.scrolling) {
       e.stopPropagation();
       if (Math.abs(velocity) > 0.3 && Date.now() - lastT < 80) fling(velocity);

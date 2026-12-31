@@ -9,20 +9,32 @@ import { toBase64, utf8Encode } from "../hc/bytes";
 import type { Target } from "../hc/fleet";
 import { presize } from "../terminal/presize";
 import { fleetData, KNOWN_AGENTS } from "./data";
+import { closeSidebar, isSessionFocused } from "../ui/sidebar-state";
 import { selectTab } from "./nav";
 
 let screens = 0;
+
+/** Pushes a screen, over the terminal rather than over its open sidebar. */
+function pushScreen(href: Parameters<typeof router.push>[0]) {
+  closeSidebar();
+  router.push(href);
+}
 
 export const commandContext: CommandContext = {
   fleet,
   data: () => fleetData({ snapshot: fleet.snapshot(), targets: fleet.targets(), definitionLink: null }),
   nav: {
-    openScreen: (mod, props, title) => router.push({ pathname: "/screen/[id]", params: { id: String(++screens), mod, props: JSON.stringify(props ?? {}), title: title ?? "" } }),
+    openScreen: (mod, props, title) => pushScreen({ pathname: "/screen/[id]", params: { id: String(++screens), mod, props: JSON.stringify(props ?? {}), title: title ?? "" } }),
     back: () => (router.canGoBack() ? router.back() : router.replace("/")),
     selectTab,
-    showTerminal: (terminal) => router.push({ pathname: "/session/[key]", params: { key: terminal } }),
-    settings: () => router.push("/settings"),
-    machines: () => router.push("/machines"),
+    // The terminal screen switches in place, so Back still leaves it.
+    showTerminal: (terminal) => {
+      closeSidebar();
+      if (isSessionFocused()) router.setParams({ key: terminal });
+      else router.push({ pathname: "/session/[key]", params: { key: terminal } });
+    },
+    settings: () => pushScreen("/settings"),
+    machines: () => pushScreen("/machines"),
   },
   clipboard: async (text) => void (await Clipboard.setStringAsync(text)),
   presize,

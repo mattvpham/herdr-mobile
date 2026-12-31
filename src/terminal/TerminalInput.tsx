@@ -18,6 +18,7 @@ import { colors, fonts, radius, space } from "../ui/theme";
 import { KEY_BAR, keyBytes } from "./keys";
 import type { TerminalHandle } from "./TerminalView";
 import { enterSends, SEND_DELAY_MS, withoutTypedNewline, type Change } from "./composer";
+import { readDraft, saveDraft } from "./drafts";
 import { cleanPaste, stripControls } from "./paste";
 import { holdPickedPhotos } from "../cache";
 import { typedText, withCtrl } from "./typing";
@@ -25,7 +26,7 @@ import { typedText, withCtrl } from "./typing";
 export type TerminalInputHandle = { openKeyboard(): void };
 
 type Props = {
-  /** Resets typing state when it changes. */
+  /** The terminal typed into. Fixed for the life of the component: mount a new one for another terminal. */
   sessionKey: string;
   terminal: RefObject<TerminalHandle | null>;
   keyboardHeight: number;
@@ -51,7 +52,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const insets = useSafeAreaInsets();
   const message = settings.inputMode === "message";
   const [ctrl, setCtrl] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => readDraft(sessionKey));
   const [sending, setSending] = useState(false);
   // The send in flight, set at once: `sending` lags a render behind, and
   // sendPhotos waits on this before reading the draft.
@@ -62,16 +63,16 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const [choosing, setChoosing] = useState(false);
   const capture = useRef<TextInput>(null);
   const mirror = useRef("");
-  const latest = useRef("");
+  const latest = useRef(text);
+  const sendingText = useRef("");
+  const isMounted = useRef(true);
   const lastChange = useRef<Change | null>(null);
   const pendingSend = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fail = (e: unknown) => Alert.alert("Could not reach it", e instanceof Error ? e.message : String(e));
-  const current = useRef(sessionKey);
-  current.current = sessionKey;
   // While the machine reconnects, calls wait for it.
   const call = (method: string, params: Record<string, unknown>, options?: { timeoutMs?: number; retry?: boolean }) =>
-    fleet.callSession(current.current, method, params, options);
+    fleet.callSession(sessionKey, method, params, options);
 
   const resetMirror = () => {
     mirror.current = "";
@@ -86,17 +87,20 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const changeText = (next: string) => {
     latest.current = next;
     setText(next);
+    // A message still being sent isn't a draft: reopening must not offer it again.
+    const going = sendingText.current;
+    saveDraft(sessionKey, going && next.startsWith(going) ? next.slice(going.length).trimStart() : next);
   };
 
+  // After a switch to another terminal, a send or photo still under way must
+  // leave this terminal's newer draft alone.
   useEffect(() => {
-    cancelPendingSend();
-    changeText("");
-    lastChange.current = null;
-    setCtrl(false);
-    resetMirror();
-  }, [sessionKey]);
-
-  useEffect(() => cancelPendingSend, []);
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      cancelPendingSend();
+    };
+  }, []);
 
   /** Bytes to the terminal; false when it is not attached yet. */
   const write = (chars: string) => {
@@ -158,11 +162,17 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     setSending(true);
     // Typing goes on while it sends; clear only the draft that went.
     const sent = latest.current;
+    sendingText.current = sent;
+    saveDraft(sessionKey, "");
     try {
       await call("terminal.send", { text: body, force });
-      if (latest.current.startsWith(sent)) changeText(latest.current.slice(sent.length).trimStart());
+      sendingText.current = "";
+      if (isMounted.current && latest.current.startsWith(sent)) changeText(latest.current.slice(sent.length).trimStart());
     } catch (e) {
-      if (!force && e instanceof HcError && /block/i.test(`${e.kind} ${e.message}`)) {
+      sendingText.current = "";
+      // After a switch, the message that failed goes in front of whatever was typed since.
+      saveDraft(sessionKey, isMounted.current ? latest.current : [sent, readDraft(sessionKey)].filter(Boolean).join("\n"));
+      if (isMounted.current && !force && e instanceof HcError && /block/i.test(`${e.kind} ${e.message}`)) {
         Alert.alert("It is waiting on a question", "Typing now may answer its dialog.", [
           { text: "Cancel", style: "cancel" },
           { text: "Send anyway", onPress: () => void send(body, true) },
@@ -184,9 +194,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     const releasePhotos = holdPickedPhotos();
     setChoosing(false);
     setBusy(true);
-    const session = sessionKey;
-    const stillHere = () => {
-      if (current.current !== session) throw new Error("You left the session before the photo was sent");
+    const checkStillHere = () => {
+      if (!isMounted.current) throw new Error("You left the session before the photo was sent");
     };
     try {
       const picked = await pick();
@@ -195,7 +204,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       await inFront();
       const paths: string[] = [];
       for (const data of jpegs) {
-        stillHere();
+        checkStillHere();
         // The base64 data is always JPEG, whatever the source format. A line that
         // died while the picker was open drops under the put; send it again on the new one.
         const { path } = await call("terminal.put", { name: "photo.jpg", data }, { timeoutMs: 120_000, retry: true });
@@ -205,7 +214,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       // the draft after it settles. If it failed, its draft is still there and
       // goes first, as any draft does.
       while (inFlight.current) await inFlight.current;
-      stillHere();
+      checkStillHere();
       const draft = latest.current.trim();
       const list = paths.length === 1 ? `Photo from my phone: ${paths[0]}` : `Photos from my phone:\n${paths.join("\n")}`;
       await send(`${draft ? `${draft}\n\n` : ""}${list}`);

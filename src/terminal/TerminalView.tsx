@@ -24,7 +24,7 @@ type Props = {
   fontSize: number;
   /** A tap that didn't only click in the program: the screen opens the keyboard. */
   onTap?: () => void;
-  onSwipeBack?: () => void;
+  onSwipeRight?: () => void;
 };
 
 export type TerminalHandle = {
@@ -38,7 +38,7 @@ export type TerminalHandle = {
   scrollToBottom: () => void;
 };
 
-export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalView({ conn, address, cols, rows, pid, mode, fontSize, onTap, onSwipeBack }, ref) {
+export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalView({ conn, address, cols, rows, pid, mode, fontSize, onTap, onSwipeRight }, ref) {
   const web = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   // A new WebView after the OS kills its renderer; a new attach when the fit changed during one.
@@ -179,7 +179,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     else if (msg.type === "link") {
       if (isSafeLink(msg.url)) Linking.openURL(msg.url).catch(() => {});
     }
-    else if (msg.type === "back") onSwipeBack?.();
+    else if (msg.type === "swipeRight") onSwipeRight?.();
     else if (msg.type === "input") stream.current?.write(utf8Encode(msg.data));
     else if (msg.type === "size") {
       const prev = fitRef.current;
