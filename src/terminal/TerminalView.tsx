@@ -7,6 +7,7 @@ import { WebView } from "react-native-webview";
 import { toBase64, utf8Encode } from "../hc/bytes";
 import type { AttachStream, HcConnection } from "../hc/connection";
 import { isSafeLink } from "./links";
+import type { Selection } from "./quote";
 import { colors } from "../ui/theme";
 import { rememberFitSize } from "./fit";
 import { TERMINAL_HTML } from "./terminal-html.generated";
@@ -25,6 +26,8 @@ type Props = {
   /** A tap that didn't only click in the program: the screen opens the keyboard. */
   onTap?: () => void;
   onSwipeRight?: () => void;
+  /** Text picked by a long press; null once nothing is. The screen holds still in between. */
+  onSelect?: (selected: Selection | null) => void;
 };
 
 export type TerminalHandle = {
@@ -36,9 +39,11 @@ export type TerminalHandle = {
   bracketedPaste: () => boolean;
   /** Back to the live screen, e.g. when typing after scrolling up. */
   scrollToBottom: () => void;
+  /** Ends a selection, and the screen moves again. */
+  clearSelection: () => void;
 };
 
-export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalView({ conn, address, cols, rows, pid, mode, fontSize, onTap, onSwipeRight }, ref) {
+export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalView({ conn, address, cols, rows, pid, mode, fontSize, onTap, onSwipeRight, onSelect }, ref) {
   const web = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   // A new WebView after the OS kills its renderer; a new attach when the fit changed during one.
@@ -63,6 +68,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     appCursor: () => appCursor.current,
     bracketedPaste: () => bracketed.current,
     scrollToBottom: () => post({ type: "bottom" }),
+    clearSelection: () => post({ type: "deselect" }),
   }));
 
   const post = (msg: object) =>
@@ -155,6 +161,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
   }, [ready, conn, address, mode, haveFit, pid, attempt]);
 
   const rendererGone = () => {
+    onSelect?.(null);
     setReady(false);
     setWebKey((k) => k + 1);
   };
@@ -180,6 +187,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       if (isSafeLink(msg.url)) Linking.openURL(msg.url).catch(() => {});
     }
     else if (msg.type === "swipeRight") onSwipeRight?.();
+    else if (msg.type === "selection") onSelect?.(msg.selected);
     else if (msg.type === "input") stream.current?.write(utf8Encode(msg.data));
     else if (msg.type === "size") {
       const prev = fitRef.current;

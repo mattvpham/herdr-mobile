@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fleet, useFleet } from "../../src/fleet-store";
 import { useSettings } from "../../src/settings";
+import type { Selection } from "../../src/terminal/quote";
 import { TerminalInput, type TerminalInputHandle } from "../../src/terminal/TerminalInput";
 import { TerminalView, type TerminalHandle, type TerminalMode } from "../../src/terminal/TerminalView";
 import { SessionActions } from "../../src/ui/SessionActions";
@@ -40,6 +41,7 @@ function Session({ sessionKey: key }: { sessionKey: string }) {
   const live = t?.state === "live";
   const [view, setView] = useState<TerminalMode>(settings.defaultMode);
   const [actions, setActions] = useState(false);
+  const [selected, setSelected] = useState<Selection | null>(null);
   const terminal = useRef<TerminalHandle>(null);
   const input = useRef<TerminalInputHandle>(null);
   const insets = useSafeAreaInsets();
@@ -104,6 +106,7 @@ function Session({ sessionKey: key }: { sessionKey: string }) {
           fontSize={settings.fontSize}
           onTap={() => input.current?.openKeyboard()}
           onSwipeRight={openSidebar}
+          onSelect={setSelected}
         />
       ) : (
         <View style={styles.gone}>
@@ -111,7 +114,7 @@ function Session({ sessionKey: key }: { sessionKey: string }) {
         </View>
       )}
       {live && session ? (
-        <TerminalInput ref={input} sessionKey={key} terminal={terminal} keyboardHeight={keyboard} />
+        <TerminalInput ref={input} sessionKey={key} terminal={terminal} keyboardHeight={keyboard} selected={selected} />
       ) : (
         <View style={{ height: Math.max(insets.bottom, space.sm) }} />
       )}
