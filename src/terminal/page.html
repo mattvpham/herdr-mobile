@@ -109,6 +109,13 @@
   // Holding still selects the word there; until that ends, a drag from the word or
   // from a handle changes the selection, and a tap elsewhere ends it.
   var HOLD_MS = 400, holdTimer = null;
+  // The system's Back swipe starts this close to a side: no selecting from there.
+  var BACK_EDGE = 30;
+  function isAtBackEdge(x) {
+    var view = window.visualViewport || { offsetLeft: 0, width: window.innerWidth, scale: 1 };
+    var edge = BACK_EDGE / view.scale, left = x - view.offsetLeft;
+    return left < edge || left > view.width - edge;
+  }
   var touch = null, acc = 0, lastY = 0, lastT = 0, velocity = 0, flingTimer = null;
 
   function rowHeight() {
@@ -184,7 +191,7 @@
     if (e.touches.length !== 1) return;
     var p = e.touches[0];
     if (selection.grab(p.clientX, p.clientY)) return;
-    if (!caughtFling) holdTimer = setTimeout(function () {
+    if (!caughtFling && !isAtBackEdge(p.clientX)) holdTimer = setTimeout(function () {
       if (!touch || touch.moved) return;
       // Straight from one word to the next: clearing first would let held output move the text.
       if (selection.press(touch.x, touch.y)) touch = null;
@@ -336,7 +343,11 @@
     touch = null;
   }, { passive: false, capture: true });
 
-  window.addEventListener("touchcancel", endTouch, { passive: true, capture: true });
+  // The system took the touch, as for a Back swipe.
+  window.addEventListener("touchcancel", function () {
+    selection.cancel();
+    endTouch();
+  }, { passive: true, capture: true });
   var size = { cols: 80, rows: 24 };
 
   // View mode: the terminal keeps its own size, scaled to the screen width.
