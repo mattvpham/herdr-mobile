@@ -163,6 +163,10 @@ globalThis.attachSelection = function (term, options) {
       } else head = nearestCell(x + drag.dx, y + drag.dy);
       show();
     },
+    /** The touch was taken away: ends a selection it was still making, and keeps an older one. */
+    cancel: function () {
+      if (drag && drag.word) clear();
+    },
     drop: function () {
       if (!drag) return;
       drag = null;

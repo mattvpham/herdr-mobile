@@ -10,6 +10,7 @@ type TouchSelection = {
   clear(): void;
   press(x: number, y: number): boolean;
   drag(x: number, y: number): void;
+  cancel(): void;
   drop(): void;
 };
 declare const attachSelection: (term: Terminal, options: { onChange(selected: Selection | null): void }) => TouchSelection;
@@ -79,6 +80,18 @@ test("dragging either way keeps the pressed word", async () => {
   selection.drag(at(0), at(0));
   selection.drop();
   expect(readLast()).toBe("one two");
+});
+
+test("a touch the system takes away leaves no selection from it, but keeps an older one", async () => {
+  const { selection, readLast } = await openTerminal("one two three");
+  selection.press(at(5), at(0));
+  selection.cancel();
+  expect(selection.isOn()).toBe(false);
+  expect(readLast()).toBe(null);
+  selection.press(at(5), at(0));
+  selection.drop();
+  selection.cancel();
+  expect(readLast()).toBe("two");
 });
 
 test("pressing another word goes straight to it, so held output stays held", async () => {
