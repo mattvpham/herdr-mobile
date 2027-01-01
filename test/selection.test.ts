@@ -9,6 +9,8 @@ type TouchSelection = {
   isOn(): boolean;
   clear(): void;
   press(x: number, y: number): boolean;
+  grab(x: number, y: number): boolean;
+  isDragging(): boolean;
   drag(x: number, y: number): void;
   cancel(): void;
   drop(): void;
@@ -23,7 +25,14 @@ function loadPageScript(code: string) {
 
 const g = globalThis as Record<string, unknown>;
 const saved = { document: g.document, window: g.window, self: g.self };
-const makeElement = () => ({ style: {} as Record<string, string>, remove() {} });
+const makeElement = () => {
+  const style: Record<string, string> = {};
+  const getBoundingClientRect = () => {
+    const [left, top, size] = [style.left, style.top, style.width].map(parseFloat);
+    return { left, top, right: left + size, bottom: top + size };
+  };
+  return { style, remove() {}, getBoundingClientRect };
+};
 
 beforeEach(() => {
   g.window ??= globalThis;
@@ -82,7 +91,7 @@ test("dragging either way keeps the pressed word", async () => {
   expect(readLast()).toBe("one two");
 });
 
-test("a touch the system takes away leaves no selection from it, but keeps an older one", async () => {
+test("a touch the system takes away leaves the selection as it was before it", async () => {
   const { selection, readLast } = await openTerminal("one two three");
   selection.press(at(5), at(0));
   selection.cancel();
@@ -91,6 +100,15 @@ test("a touch the system takes away leaves no selection from it, but keeps an ol
   selection.press(at(5), at(0));
   selection.drop();
   selection.cancel();
+  expect(readLast()).toBe("two");
+  // The handle at the end of "two".
+  expect(selection.grab(80, 20)).toBe(true);
+  selection.drag(at(12), at(0));
+  selection.cancel();
+  expect(selection.isDragging()).toBe(false);
+  // Taking hold of it again reports the range it went back to.
+  selection.grab(80, 20);
+  selection.drop();
   expect(readLast()).toBe("two");
 });
 

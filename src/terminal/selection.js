@@ -4,7 +4,7 @@
 globalThis.attachSelection = function (term, options) {
   var HANDLE = 20, REACH = 30;
   var anchor = null, head = null; // cells {row, col}, rows counted from the top of the history
-  var drag = null; // { word } while the long press goes on, { dx, dy } while a handle moves
+  var drag = null; // { word } while the long press goes on, { dx, dy, from } while a handle moves
   var handles = [];
 
   function isBefore(a, b) { return a.row < b.row || (a.row === b.row && a.col < b.col); }
@@ -150,7 +150,7 @@ globalThis.attachSelection = function (term, options) {
       anchor = best.i ? s : e;
       var at = middleOf(head);
       // The finger is on the handle, not on the text: keep that distance.
-      drag = { dx: at.x - x, dy: at.y - y };
+      drag = { dx: at.x - x, dy: at.y - y, from: head };
       return true;
     },
     isDragging: function () { return !!drag; },
@@ -163,9 +163,13 @@ globalThis.attachSelection = function (term, options) {
       } else head = nearestCell(x + drag.dx, y + drag.dy);
       show();
     },
-    /** The touch was taken away: ends a selection it was still making, and keeps an older one. */
+    /** The touch was taken away: undoes the selection it was making, or its move of a handle. */
     cancel: function () {
-      if (drag && drag.word) clear();
+      if (!drag) return;
+      if (drag.word) return clear();
+      head = drag.from;
+      drag = null;
+      show();
     },
     drop: function () {
       if (!drag) return;
