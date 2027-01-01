@@ -106,8 +106,8 @@ test("a touch the system takes away leaves the selection as it was before it", a
   selection.drag(at(12), at(0));
   selection.cancel();
   expect(selection.isDragging()).toBe(false);
-  // Taking hold of it again reports the range it went back to.
-  selection.grab(80, 20);
+  // It is back in its place, and letting go reports the range.
+  expect(selection.grab(80, 20)).toBe(true);
   selection.drop();
   expect(readLast()).toBe("two");
 });
